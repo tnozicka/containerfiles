@@ -1,10 +1,24 @@
 FROM debug
 
-RUN dnf install -y hugo npm helm dos2unix yamllint pip buildah podman skopeo opentofu detox rust cargo gnuplot-minimal && \
+RUN dnf install -y hugo helm dos2unix yamllint pip buildah podman skopeo opentofu detox rust cargo gnuplot-minimal && \
     dnf clean all && \
     rm -rf /var/cache/dnf/* && \
     go install github.com/github/github-mcp-server/cmd/github-mcp-server@v1.4.0 && \
     go install github.com/cli/cli/v2/cmd/gh@v2.95.0
+
+ARG NODE_VERSION=26.14.0
+
+RUN case "$( arch )" in \
+      x86_64) node_arch='x64'; node_sha512='72a0d9b440aa2b28b16526468d0e719160f4f6b6bb75d50c9caa8141ce3e74b802bead102766f537524cc1675356e36bc38f4eb5862f3d3782b2efe6c644dc1f';; \
+      aarch64) node_arch='arm64'; node_sha512='01cbe524b2a8c40d8d047fc7f6f635ca7cdbe969e606789f4caec2eb0144875c50a16530d398f755224aace3aec8f0f3ab5cd9246d11fcc557cefdae07c0b35f';; \
+      *) exit 42;; \
+    esac && \
+    /usr/local/libexec/glasswing-images/download-file.sh "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${node_arch}.tar.gz" "${node_sha512}" | \
+      tar -C /usr/local --strip-components=1 --no-same-owner --no-overwrite-dir -xzf - && \
+    npm install -g --cache=/tmp/npm-cache --allow-scripts=openclaw openclaw@2026.12.1 && \
+    openclaw --version && \
+    openclaw config file && \
+    rm -rf /tmp/*
 
 RUN platform="$( curl --fail --retry 5 --retry-all-errors -L https://static.devin.ai/cli/current/manifest.json | jq -ec --arg target "$( arch )-unknown-linux" '.platforms[$target]' )" && \
     curl --fail --retry 5 --retry-all-errors -L "$( jq -er '.url' <<< "${platform}" )" -o /tmp/devin.tar.gz && \
